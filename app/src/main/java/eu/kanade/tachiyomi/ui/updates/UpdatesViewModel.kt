@@ -15,7 +15,6 @@ import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import eu.kanade.core.preference.asState
 import eu.kanade.core.util.addOrRemove
-import eu.kanade.core.util.insertSeparators
 import eu.kanade.domain.chapter.interactor.SetReadStatus
 import eu.kanade.presentation.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.updates.UpdatesUiModel
@@ -507,8 +506,8 @@ class UpdatesViewModel(
 
         fun getUiModel(): List<UpdatesUiModel> {
             val result = mutableListOf<UpdatesUiModel>()
-            items.groupBy { it.update.dateFetch.toLocalDate() }.forEach { (date, dateItems) ->
-                result += UpdatesUiModel.Header(date)
+            items.groupBy { it.update.dateFetch?.toLocalDate() }.forEach { (date, dateItems) ->
+                if (date != null) result += UpdatesUiModel.Header(date)
                 dateItems.groupBy { it.update.mangaId }.values.forEach { mangaItems ->
                     result += UpdatesUiModel.Group(mangaItems)
                 }
