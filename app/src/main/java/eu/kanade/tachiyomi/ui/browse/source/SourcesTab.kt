@@ -50,6 +50,8 @@ fun sourcesTab(): TabContent {
                 },
                 onClickPin = viewModel::togglePin,
                 onLongClickItem = viewModel::showSourceDialog,
+                searchQuery = state.searchQuery,
+                onSearchQueryChange = viewModel::setSearchQuery,
             )
 
             state.dialog?.let { dialog ->
