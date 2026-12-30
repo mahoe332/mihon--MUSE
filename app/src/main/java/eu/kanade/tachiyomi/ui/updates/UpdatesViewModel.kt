@@ -506,17 +506,14 @@ class UpdatesViewModel(
         val selectionMode = selected.isNotEmpty()
 
         fun getUiModel(): List<UpdatesUiModel> {
-            return items
-                .map { UpdatesUiModel.Item(it) }
-                .insertSeparators { before, after ->
-                    val beforeDate = before?.item?.update?.dateFetch?.toLocalDate()
-                    val afterDate = after?.item?.update?.dateFetch?.toLocalDate()
-                    when {
-                        beforeDate != afterDate && afterDate != null -> UpdatesUiModel.Header(afterDate)
-                        // Return null to avoid adding a separator between two items.
-                        else -> null
-                    }
+            val result = mutableListOf<UpdatesUiModel>()
+            items.groupBy { it.update.dateFetch.toLocalDate() }.forEach { (date, dateItems) ->
+                result += UpdatesUiModel.Header(date)
+                dateItems.groupBy { it.update.mangaId }.values.forEach { mangaItems ->
+                    result += UpdatesUiModel.Group(mangaItems)
                 }
+            }
+            return result
         }
     }
 
