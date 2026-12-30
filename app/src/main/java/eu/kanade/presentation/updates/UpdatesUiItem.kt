@@ -3,6 +3,7 @@ package eu.kanade.presentation.updates
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -13,12 +14,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,6 +43,9 @@ import eu.kanade.tachiyomi.ui.updates.UpdatesItem
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.roundedfilled.Bookmark
 import mihon.icons.materialsymbols.roundedfilled.Circle
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import tachiyomi.domain.updates.model.UpdatesWithRelations
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.ListGroupHeader
@@ -89,12 +95,14 @@ internal fun LazyListScope.updatesUiItems(
             when (it) {
                 is UpdatesUiModel.Header -> "header"
                 is UpdatesUiModel.Item -> "item"
+                is UpdatesUiModel.Group -> "group"
             }
         },
         key = {
             when (it) {
                 is UpdatesUiModel.Header -> "updatesHeader-${it.hashCode()}"
                 is UpdatesUiModel.Item -> "updates-${it.item.update.mangaId}-${it.item.update.chapterId}"
+                is UpdatesUiModel.Group -> "updates-group-${it.items.first().update.mangaId}-${it.items.first().update.dateFetch}"
             }
         },
     ) { item ->
@@ -104,6 +112,66 @@ internal fun LazyListScope.updatesUiItems(
                     modifier = Modifier.animateItem(),
                     text = relativeDateText(item.date),
                 )
+            }
+            is UpdatesUiModel.Group -> {
+                val group = item.items
+                val leader = group.first()
+                var expanded by remember(group.first().update.mangaId, group.first().update.dateFetch) {
+                    mutableStateOf(false)
+                }
+                Column(Modifier.fillMaxWidth()) {
+                    UpdatesUiItem(
+                        modifier = Modifier.animateItem(),
+                        update = leader.update,
+                        selected = leader.selected,
+                        readProgress = leader.update.lastPageRead
+                            .takeIf { !leader.update.read && it > 0L }
+                            ?.let { stringResource(MR.strings.chapter_progress, it + 1) },
+                        onLongClick = { onUpdateSelected(leader, !leader.selected, true) },
+                        onClick = {
+                            if (selectionMode) onUpdateSelected(leader, !leader.selected, false)
+                            else if (group.size > 1) expanded = !expanded
+                            else onClickUpdate(leader)
+                        },
+                        onClickCover = { onClickCover(leader) }.takeIf { !selectionMode },
+                        onDownloadChapter = { action ->
+                            onDownloadChapter(listOf(leader), action)
+                        }.takeIf { !selectionMode },
+                        downloadStateProvider = leader.downloadStateProvider,
+                        downloadProgressProvider = leader.downloadProgressProvider,
+                        trailingContent = if (group.size > 1 && !selectionMode) {
+                            {
+                                IconButton(onClick = { expanded = !expanded }) {
+                                    Icon(
+                                        imageVector = if (expanded) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowRight,
+                                        contentDescription = if (expanded) "Collapse chapters" else "Expand chapters",
+                                    )
+                                }
+                            }
+                        } else null,
+                    )
+                    if (expanded && !selectionMode) {
+                        group.drop(1).forEach { chapter ->
+                            UpdatesUiItem(
+                                modifier = Modifier.animateItem(),
+                                update = chapter.update,
+                                selected = chapter.selected,
+                                readProgress = chapter.update.lastPageRead
+                                    .takeIf { !chapter.update.read && it > 0L }
+                                    ?.let { stringResource(MR.strings.chapter_progress, it + 1) },
+                                onLongClick = { onUpdateSelected(chapter, !chapter.selected, true) },
+                                onClick = { onClickUpdate(chapter) },
+                                onClickCover = null,
+                                onDownloadChapter = { action ->
+                                    onDownloadChapter(listOf(chapter), action)
+                                },
+                                downloadStateProvider = chapter.downloadStateProvider,
+                                downloadProgressProvider = chapter.downloadProgressProvider,
+                                compact = true,
+                            )
+                        }
+                    }
+                }
             }
             is UpdatesUiModel.Item -> {
                 val updatesItem = item.item
@@ -153,6 +221,8 @@ private fun UpdatesUiItem(
     downloadStateProvider: () -> Download.State,
     downloadProgressProvider: () -> Int,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    trailingContent: (@Composable () -> Unit)? = null,
 ) {
     val haptic = LocalHapticFeedback.current
     val textAlpha = if (update.read) DISABLED_ALPHA else 1f
@@ -167,30 +237,36 @@ private fun UpdatesUiItem(
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 },
             )
-            .height(56.dp)
+            .height(if (compact) 48.dp else 56.dp)
             .padding(horizontal = MaterialTheme.padding.medium),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        MangaCover.Square(
-            modifier = Modifier
-                .padding(vertical = 6.dp)
-                .fillMaxHeight(),
-            data = update.coverData,
-            onClick = onClickCover,
-        )
+        if (!compact) {
+            MangaCover.Square(
+                modifier = Modifier
+                    .padding(vertical = 6.dp)
+                    .fillMaxHeight(),
+                data = update.coverData,
+                onClick = onClickCover,
+            )
+        } else {
+            Spacer(Modifier.width(56.dp))
+        }
 
         Column(
             modifier = Modifier
                 .padding(horizontal = MaterialTheme.padding.medium)
                 .weight(1f),
         ) {
-            Text(
-                text = update.mangaTitle,
-                maxLines = 1,
-                style = MaterialTheme.typography.bodyMedium,
-                color = LocalContentColor.current.copy(alpha = textAlpha),
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (!compact) {
+                Text(
+                    text = update.mangaTitle,
+                    maxLines = 1,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = LocalContentColor.current.copy(alpha = textAlpha),
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 var textHeight by remember { mutableIntStateOf(0) }
@@ -235,6 +311,8 @@ private fun UpdatesUiItem(
                 }
             }
         }
+
+        trailingContent?.invoke()
 
         ChapterDownloadIndicator(
             enabled = onDownloadChapter != null,

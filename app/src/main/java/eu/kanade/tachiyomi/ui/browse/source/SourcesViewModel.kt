@@ -21,7 +21,6 @@ import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -45,24 +44,28 @@ class SourcesViewModel(
     val events = _events.receiveAsFlow()
 
     private val dialog = MutableStateFlow<Dialog?>(null)
+    private val searchQuery = MutableStateFlow("")
 
     private val enabledSources = getEnabledSources.subscribe()
         .catch {
             logcat(LogPriority.ERROR, it)
             _events.send(Event.FailedFetchingSources)
         }
-        .map(::toSourceUiModels)
-
     val state: StateFlow<State> = combine(
         enabledSources,
         dialog,
-    ) { items, dialog ->
-        State(dialog = dialog, isLoading = false, items = items)
+        searchQuery,
+    ) { sources, dialog, query ->
+        val items = toSourceUiModels(sources, query)
+        State(dialog = dialog, isLoading = false, items = items, searchQuery = query)
     }
         .flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), State())
 
-    private fun toSourceUiModels(sources: List<Source>): List<SourceUiModel> {
+    private fun toSourceUiModels(sources: List<Source>, query: String): List<SourceUiModel> {
+        val filteredSources = sources.filter { source ->
+            query.isBlank() || source.visualName.contains(query, ignoreCase = true) || source.lang.contains(query, ignoreCase = true)
+        }
         val map = TreeMap<String, MutableList<Source>> { d1, d2 ->
             // Sources without a lang defined will be placed at the end
             when {
@@ -75,7 +78,7 @@ class SourcesViewModel(
                 else -> d1.compareTo(d2)
             }
         }
-        val byLang = sources.groupByTo(map) {
+        val byLang = filteredSources.groupByTo(map) {
             when {
                 it.isUsedLast -> LAST_USED_KEY
                 Pin.Actual in it.pin -> PINNED_KEY
@@ -91,6 +94,10 @@ class SourcesViewModel(
                 }.toTypedArray(),
             )
         }
+    }
+
+    fun setSearchQuery(query: String) {
+        searchQuery.value = query
     }
 
     fun toggleSource(source: Source) {
@@ -120,6 +127,7 @@ class SourcesViewModel(
         val dialog: Dialog? = null,
         val isLoading: Boolean = true,
         val items: List<SourceUiModel> = listOf(),
+        val searchQuery: String = "",
     ) {
         val isEmpty = items.isEmpty()
     }
