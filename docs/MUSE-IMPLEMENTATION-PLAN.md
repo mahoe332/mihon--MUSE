@@ -56,6 +56,16 @@ A integração deve contemplar preferências, credenciais, autenticação, gest�
 - Preservar o comportamento de backup/restauro do Mihon e validar sincronização em duas instalações antes de considerar a funcionalidade concluída.
 - Garantir que o novo estado pessoal “Finalizado” e a respetiva data são incluídos em backups/sync sem quebrar backups antigos.
 
+## Estado de implementação (30/12/2026)
+
+- [x] Agrupamento inicial de atualizações por obra e data, com expansão dos capítulos anteriores e ações de download por capítulo.
+- [x] Pesquisa de fontes por nome e idioma, mantendo os grupos de recentes, fixadas e idioma já existentes no Mihon.
+- [ ] Melhorias restantes de Navegar (metadados de país/origem e ajustes de navegação).
+- [ ] Estado pessoal Finalizado e data de conclusão.
+- [ ] Retrospectiva de leitura.
+- [ ] SyncYomi, Google Drive e WebDAV.
+- [ ] Build e testes. O clone local não foi possível neste ambiente por indisponibilidade de acesso de rede ao GitHub; a PR foi aberta em draft, mas ainda não recebeu execução/checks do Actions.
+
 ## Critérios de aceitação
 
 - Build de debug concluído sem erros.
